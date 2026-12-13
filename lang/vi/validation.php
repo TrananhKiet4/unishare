@@ -1,0 +1,53 @@
+<?php
+
+return [
+    'required' => 'Vui lòng nhập :attribute.',
+    'string' => ':Attribute phải là văn bản.',
+    'email' => 'Vui lòng nhập địa chỉ email hợp lệ.',
+    'unique' => ':Attribute đã được sử dụng.',
+    'confirmed' => 'Xác nhận :attribute không khớp.',
+    'in' => 'Giá trị :attribute không hợp lệ.',
+    'integer' => ':Attribute phải là số nguyên.',
+    'array' => ':Attribute phải là một danh sách.',
+    'file' => ':Attribute phải là tệp hợp lệ.',
+    'uploaded' => 'Không tải được :attribute. Hãy kiểm tra dung lượng tệp.',
+    'image' => ':Attribute phải là tệp ảnh.',
+    'mimes' => ':Attribute phải có định dạng :values.',
+    'dimensions' => 'Kích thước :attribute vượt quá giới hạn.',
+    'custom' => [
+        'email' => [
+            'ends_with' => 'Vui lòng dùng email sinh viên có đuôi .edu.vn.',
+        ],
+    ],
+    'min' => [
+        'numeric' => ':Attribute phải từ :min trở lên.',
+        'file' => ':Attribute phải có dung lượng tối thiểu :min KB.',
+        'string' => ':Attribute phải có ít nhất :min ký tự.',
+        'array' => ':Attribute phải có ít nhất :min mục.',
+    ],
+    'max' => [
+        'numeric' => ':Attribute chỉ được tối đa :max.',
+        'file' => ':Attribute chỉ được tối đa :max KB.',
+        'string' => ':Attribute chỉ được tối đa :max ký tự.',
+        'array' => ':Attribute chỉ được tối đa :max mục.',
+    ],
+    'attributes' => [
+        'name' => 'họ và tên',
+        'email' => 'email',
+        'password' => 'mật khẩu',
+        'school' => 'trường học',
+        'title' => 'tiêu đề',
+        'description' => 'mô tả',
+        'region' => 'khu vực',
+        'category' => 'danh mục',
+        'type' => 'hình thức giao dịch',
+        'condition' => 'tình trạng',
+        'price' => 'giá sản phẩm',
+        'rental_unit' => 'đơn vị thuê',
+        'swap_for' => 'món đồ muốn đổi',
+        'images' => 'ảnh sản phẩm',
+        'images.*' => 'ảnh sản phẩm',
+        'body' => 'nội dung tin nhắn',
+        'status' => 'trạng thái',
+    ],
+];
