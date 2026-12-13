@@ -8,6 +8,8 @@ DirectoryIndex index.php
     RewriteEngine On
     RewriteBase /unishare/
 
+    RewriteRule ^(assets/[^/]+|favicon\.ico|robots\.txt)$ index.php [L]
+
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
