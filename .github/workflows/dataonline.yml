@@ -1,0 +1,108 @@
+name: Deploy UniShare to DataOnline
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: unishare-dataonline
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Test the application
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --ansi
+          php artisan test --compact
+
+      - name: Build the release
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+
+          build="$RUNNER_TEMP/unishare-build"
+          release="$RUNNER_TEMP/unishare-release"
+          mkdir -p "$build/bootstrap/cache" "$release"
+          cp -R app config database lang public resources routes "$build/"
+          cp bootstrap/*.php "$build/bootstrap/"
+          cp composer.json "$build/"
+
+          framework=vendor/laravel/framework
+          loader="$framework/src/Illuminate/Foundation/Bootstrap/LoadConfiguration.php"
+          mkdir -p "$build/vendor/composer" "$build/$(dirname "$loader")"
+          cp vendor/composer/installed.json "$build/vendor/composer/"
+          cp "$loader" "$build/$loader"
+          cp -R "$framework/config" "$build/$framework/"
+          cp deploy/directadmin/phar-autoload.php "$build/vendor/autoload.php"
+          zip -q -r "$build/vendor.zip" vendor
+          (cd "$build" && zip -q -r "$release/release.zip" .)
+
+          digest=$(sha256sum "$release/release.zip" | cut -d ' ' -f 1)
+          printf '{"commit":"%s","sha256":"%s"}\n' "$GITHUB_SHA" "$digest" > "$release/release.json"
+
+      - name: Publish to the DataOnline release branch
+        id: publish
+        run: |
+          head=$(git ls-remote --exit-code origin refs/heads/main | cut -f 1)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo 'A newer commit is already on main. Skipping this release.'
+            exit 0
+          fi
+
+          branch=dataonline-release
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [[ -n $(git ls-remote --heads origin "refs/heads/$branch") ]]; then
+            git fetch --no-tags origin "refs/heads/$branch"
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan "$branch"
+          fi
+
+          cp "$RUNNER_TEMP/unishare-release/"release.{json,zip} .
+          git add -- release.json release.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Build $GITHUB_SHA for DataOnline"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          echo 'published=true' >> "$GITHUB_OUTPUT"
+
+      - name: Deploy and verify the live release
+        if: steps.publish.outputs.published == 'true'
+        env:
+          DATAONLINE_GIT_WEBHOOK: ${{ secrets.DATAONLINE_GIT_WEBHOOK }}
+        run: |
+          if [[ -z "$DATAONLINE_GIT_WEBHOOK" ]]; then
+            echo '::error::Add the DirectAdmin Git webhook as DATAONLINE_GIT_WEBHOOK after configuring the release branch.'
+            exit 1
+          fi
+
+          curl --fail --silent --show-error --max-time 45 --request POST --output /dev/null "$DATAONLINE_GIT_WEBHOOK"
+          site=https://trananhkiet.id.vn/unishare
+          for attempt in {1..18}; do
+            curl --fail --silent --max-time 45 --request POST --output /dev/null "$site/up?release=$GITHUB_SHA" || true
+            headers=$(curl --fail --silent --max-time 25 --dump-header - --output /dev/null "$site/up" || true)
+            if printf '%s\n' "$headers" | tr -d '\r' | grep -Fixq "x-unishare-release: $GITHUB_SHA"; then
+              curl --fail --silent --show-error --max-time 25 --output /dev/null "$site/kham-pha"
+              echo "Verified UniShare release $GITHUB_SHA on DataOnline."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::UniShare did not report the expected release. Check the Git Manager deployment and Laravel logs.'
+          exit 1
